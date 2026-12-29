@@ -1,8 +1,8 @@
 import XCTest
 @testable import Cairn
 
-/// Plan names and yearly terms on Kagi's billing page, as hand-written fixtures. Alex's plan is
-/// yearly, and the live wording is still unverified, so these pin the edges the parser tolerates.
+/// Plan names and yearly terms on Kagi's billing page, as hand-written fixtures. Yearly plans
+/// are common, and the live wording is still unverified, so these pin the edges the parser tolerates.
 final class KagiPlanParsingTests: XCTestCase {
     private func map(_ html: String) throws -> ProviderUsage {
         try KagiUsageMapper.mapBilling(html)

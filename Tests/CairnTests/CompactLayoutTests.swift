@@ -77,11 +77,11 @@ final class CompactLayoutTests: XCTestCase {
                        "an account with no rows keeps its caption so its card isn't empty")
     }
 
-    /// Alex's All Usage tab (Nov 28): nine providers, Claude with two accounts, Antigravity with no rows.
+    /// A busy All Usage tab: nine providers, one with two accounts, one with no rows.
     /// On a 14-inch MacBook Pro at its default 1512 x 982 the panel may grow to 85% of the visible frame
     /// (`PanelGeometry.maximumHeight`): about 945 points with the Dock hidden, about 882 with a
     /// default-size Dock at the bottom. Regular scrolled; Compact fits both.
-    func testAlexsNineProvidersFitOnA14InchDisplayOnlyWhenCompact() {
+    func testNineProvidersFitOnA14InchDisplayOnlyWhenCompact() {
         let families: [[Int]] = [[1], [1, 1], [3], [0], [1], [1], [1], [1], [1]]
         let dockHidden = (945 * 0.85).rounded(.down)
         let dockAtBottom = (882 * 0.85).rounded(.down)

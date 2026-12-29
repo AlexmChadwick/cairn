@@ -15,7 +15,7 @@ final class AntigravityPerModelQuotaTests: XCTestCase {
         }
     }
 
-    /// The ids Alex's Google AI Pro account reported, with Google's `window` field on each bucket.
+    /// Model ids a Google AI Pro account can report, with Google's `window` field on each bucket.
     private let windowedFixture = #"""
     {"bucketId":"gemini-3.8-flash-high","window":"5h","remainingFraction":0.9,"resetTime":"2026-11-28T15:00:00Z"},
     {"bucketId":"gemini-3.8-flash-medium","window":"5h","remainingFraction":0.6,"resetTime":"2026-11-28T16:00:00Z"},
@@ -50,9 +50,9 @@ final class AntigravityPerModelQuotaTests: XCTestCase {
         XCTAssertFalse(AntigravityUsageMapper.isCompleteSummary(summary(buckets)))
     }
 
-    /// All six ids Alex's beta.7 log skipped, with no window, as Google sent them.
+    /// Six model ids that can arrive with no window, in the shape Google sends them.
     @MainActor
-    func testAlexsSixWindowlessIDsShowAGeminiRowAndAClaudeRow() throws {
+    func testSixWindowlessIDsShowAGeminiRowAndAClaudeRow() throws {
         let buckets = #"""
         {"bucketId":"gemini-3.8-flash-high","remainingFraction":1},
         {"bucketId":"gemini-3.8-flash-medium","remainingFraction":0.6,"resetTime":"2026-11-30T00:00:00Z"},
