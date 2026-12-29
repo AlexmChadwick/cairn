@@ -1,0 +1,69 @@
+# Debugging
+
+## Run a local build
+
+```sh
+./script/build_and_run.sh verify   # build, sign, launch, and confirm it runs
+./script/build_and_run.sh logs     # launch and stream its log lines
+```
+
+- The dev bundle id is `com.alexmchadwick.cairn.dev`. It keeps its own settings and Keychain items
+  and runs beside an installed Cairn.
+- It has no update feed, so the Updates controls are disabled. It skips the inherited 0.7.x key import.
+- Only one dev build runs at a time. If one from another folder is running, `run` and `verify` fail
+  and print its path.
+
+## Sample Data (Development Only)
+
+The local build script stages `dist/Cairn.app` and `dist/Cairn Demo.app`. In the normal dev
+app, turn on **Settings → Advanced → Development → Sample Data**. The switch restarts in the isolated
+demo app. Turn it off to restart the normal dev app with its existing accounts and settings.
+
+- Each launch draws a random seed, shown beside **Demo Data** in the footer. The seed picks every
+  provider’s account count and names, which limits show, their usage, and their resets.
+- Every seed shows at least one Warning, Critical, Burning Fast, Used Up, empty balance, Use It or
+  Lose It, and account notice. Resets fall between the next hour and the next week.
+- **Reshuffle**, under Development in the demo app, swaps in a new seed’s accounts without a restart.
+- To reproduce a seed, launch the demo with it:
+  `open "dist/Cairn Demo.app" --args -DemoSeed 4242`.
+- The demo uses `com.alexmchadwick.cairn.dev.demo` and memory-only credential vaults. Its accounts,
+  layout, and settings reset at each launch. It never reads or changes the normal dev app’s or the
+  installed app’s accounts, settings, or Keychain items.
+- Usage reads and hub calls are blocked. Add Account still runs the provider’s
+  real sign-in; the new account then shows sample usage.
+- The script passes `CAIRN_DEVELOPMENT` only for local development identities. Releases and the
+  downloaded Test Build DMGs do not include Sample Data, and CI checks that release binaries don’t.
+
+## Try Import from OpenUsage
+
+The dev build offers Import from OpenUsage only over fake data:
+`open -n dist/Cairn.app --args --openusage-fixture "$PWD/script/fixtures/openusage-import"`.
+See [Import from OpenUsage](import-from-openusage.md#trying-it-in-a-development-build).
+
+## Read the logs
+
+Cairn logs through unified logging under the subsystem `Cairn`, with categories such as
+`refresh`, `http`, `auth`, `updates`, and `config`.
+
+```sh
+log stream --info --predicate 'subsystem == "Cairn"'
+log stream --info --predicate 'subsystem == "Cairn" AND category == "refresh"'
+log show --last 2h --predicate 'subsystem == "Cairn" AND category == "refresh"'
+```
+
+- macOS keeps info lines in memory only, so `log show` finds them for a few minutes at most. Each
+  refresh pass’s `batch start` and `batch end` lines go to disk, so the last command lists every pass.
+- **Settings → Advanced → Log Level** sets how much is written: Info (the default), Debug (read with
+  `--debug`), Warning, or Error.
+- Logs never hold a URL’s query, a header, or a response body. Tokens, keys, and home paths are masked.
+
+## Tests
+
+```sh
+script/test_quiet.sh
+script/test_quiet.sh --filter CursorTokenRefreshTests
+script/test_quiet.sh -Xswiftc -DCAIRN_DEVELOPMENT --filter 'DevelopmentDemoTests|DevelopmentDataModeTests'
+```
+
+The script runs the suite niced, keeps it from taking the keyboard or the screen, and fails the run if
+a test process came to the front.

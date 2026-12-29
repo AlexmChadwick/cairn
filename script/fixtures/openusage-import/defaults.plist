@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>openusage.settings.schemaVersion</key>
+	<integer>2</integer>
+	<key>timeFormat</key>
+	<string>24h</string>
+	<key>meterStyle</key>
+	<string>remaining</string>
+	<key>paceMarks</key>
+	<true/>
+	<key>priorityWarning</key>
+	<integer>40</integer>
+	<key>openusage.notifications.underTenPercent</key>
+	<true/>
+	<key>openusage.notifications.healthyToClose</key>
+	<false/>
+</dict>
+</plist>

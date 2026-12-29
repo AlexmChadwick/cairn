@@ -1,0 +1,94 @@
+name: Release
+
+# Start this workflow by hand and pass the tag to build. Pushing a tag does not start it.
+# A tag with a pre-release suffix (e.g. v0.8.0-beta.1) publishes a GitHub pre-release; a plain tag
+# (v0.8.0) publishes a regular release. Auto-update is disabled until Cairn has its own Sparkle feed, so
+# this workflow publishes only the DMG and writes no appcast (see docs/updates.md). The generic
+# checklist is docs/release-checklist.md.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to build (e.g. v0.8.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+# Serialize releases so two tags pushed close together never publish at the same time.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Build the requested tag. On a tag push `inputs.tag` is empty and checkout defaults to the
+          # triggering tag; on workflow_dispatch this pins the tag instead of the default branch.
+          ref: ${{ inputs.tag }}
+          fetch-depth: 0          # full history so the CFBundleVersion (commit count) is correct
+          persist-credentials: false
+
+      - name: Select Xcode
+        # The app icon is committed prebuilt (see script/compile_icon.sh), so the default runner Xcode is
+        # fine for the build/sign/notarize steps.
+        run: sudo xcode-select -s /Applications/Xcode.app
+
+      - name: Resolve tag, version, and pre-release flag
+        id: meta
+        run: |
+          TAG="${{ inputs.tag }}"
+          [ -z "$TAG" ] && TAG="${GITHUB_REF#refs/tags/}"
+          VERSION="${TAG#v}"
+          if [[ "$TAG" == *-* ]]; then PRERELEASE=true; else PRERELEASE=false; fi
+          {
+            echo "tag=$TAG"
+            echo "version=$VERSION"
+            echo "prerelease=$PRERELEASE"
+          } >> "$GITHUB_OUTPUT"
+
+      # Runs before the build so a release without CHANGELOG.md notes stops before anything is published.
+      - name: Extract release notes
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -o pipefail
+          mkdir -p notes
+          git show "$GITHUB_WORKFLOW_SHA:script/release_notes.sh" | bash -s -- "v$VERSION" "notes/Cairn-$VERSION.md"
+
+      # Imports the Developer ID cert into a temporary keychain and adds it to the search list (cleaned up
+      # automatically in a post step). Replaces a hand-rolled `security create-keychain`/`import` block.
+      - name: Import Developer ID certificate
+        uses: apple-actions/import-codesign-certs@v7
+        with:
+          # Developer ID Application cert (.p12, base64) used to sign the app and DMG.
+          p12-file-base64: ${{ secrets.APPLE_CERTIFICATE }}
+          p12-password: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+
+      - name: Resolve signing identity
+        run: |
+          # The cert is now in the search list; codesign needs the identity's display name.
+          IDENTITY="$(security find-identity -v -p codesigning | awk -F'"' '/Developer ID Application/ {print $2; exit}')"
+          [ -n "$IDENTITY" ] || { echo "No Developer ID Application identity found in the imported cert" >&2; exit 1; }
+          echo "CODESIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+
+      - name: Build, sign, and notarize the DMG
+        env:
+          # Apple ID + app-specific password + team ID for notarytool.
+          NOTARY_APPLE_ID: ${{ secrets.APPLE_ID }}
+          NOTARY_APP_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          NOTARY_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          CAIRN_VERSION: ${{ steps.meta.outputs.version }}
+        run: ./script/release.sh
+
+      - name: Publish DMG to GitHub Releases
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: Cairn ${{ steps.meta.outputs.version }}
+          prerelease: ${{ steps.meta.outputs.prerelease }}
+          files: dist/Cairn-${{ steps.meta.outputs.version }}.dmg
